@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🃏 德州扑克积分榜</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --felt: #1a5c3a;
+    --felt-dark: #0d3d25;
+    --gold: #d4a843;
+    --gold-light: #f0cc6a;
+    --gold-dark: #a07820;
+    --dark: #1a1a2e;
+    --darker: #0f0f1a;
+    --text-light: #e8e0d0;
+    --text-muted: #9a8c7a;
+    --danger: #e74c3c;
+    --success: #27ae60;
+    --radius: 12px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--darker);
+    color: var(--text-light);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, var(--felt-dark), var(--felt));
+    padding: 18px 20px 56px;
+    text-align: center;
+    position: relative;
+    border-bottom: 3px solid var(--gold);
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: -3px; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+  .header h1 { font-size: 21px; font-weight: 700; color: var(--gold); letter-spacing: 2px; }
+  .header-date { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+  /* Pages */
+  .page { display: none; padding: 16px; padding-bottom: 90px; }
+  .page.active { display: block; }
+
+  /* Bottom Nav */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--dark);
+    border-top: 1px solid rgba(212,168,67,0.2);
+    display: flex;
+    z-index: 100;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 0;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 11px;
+    gap: 4px;
+    transition: color 0.2s;
+    border: none;
+    background: none;
+  }
+  .nav-item.active { color: var(--gold); }
+  .nav-item svg { width: 24px; height: 24px; }
+  .nav-item.active svg { filter: drop-shadow(0 0 4px var(--gold)); }
+
+  /* Cards */
+  .card {
+    background: var(--dark);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(212,168,67,0.12);
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-title::before {
+    content: '';
+    width: 3px; height: 14px;
+    background: var(--gold);
+    border-radius: 2px;
+  }
+
+  /* Podium */
+  .podium {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 0 4px;
+  }
+  .podium-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    flex: 1;
+    max-width: 96px;
+  }
+  .podium-avatar {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+    border: 3px solid;
+  }
+  .podium-1 .podium-avatar { background: linear-gradient(135deg, #d4a843, #f0cc6a); border-color: var(--gold); font-size: 24px; }
+  .podium-2 .podium-avatar { background: linear-gradient(135deg, #8a8a8a, #c0c0c0); border-color: #c0c0c0; }
+  .podium-3 .podium-avatar { background: linear-gradient(135deg, #a07820, #c49a40); border-color: #c49a40; }
+  .podium-name { font-size: 12px; font-weight: 600; color: var(--text-light); text-align: center; }
+  .podium-score { font-size: 14px; font-weight: 700; color: var(--gold); }
+  .podium-bar {
+    width: 100%;
+    border-radius: 8px 8px 0 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: white;
+  }
+  .podium-1 .podium-bar { height: 80px; background: linear-gradient(180deg, #d4a843, #a07820); }
+  .podium-2 .podium-bar { height: 58px; background: linear-gradient(180deg, #8a8a8a, #5a5a5a); }
+  .podium-3 .podium-bar { height: 40px; background: linear-gradient(180deg, #a07820, #7a5a10); }
+
+  /* Rankings */
+  .rank-item {
+    display: flex;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    gap: 10px;
+  }
+  .rank-item:last-child { border-bottom: none; }
+  .rank-num {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .rank-1 .rank-num { background: linear-gradient(135deg, #d4a843, #f0cc6a); color: var(--dark); }
+  .rank-2 .rank-num { background: linear-gradient(135deg, #8a8a8a, #c0c0c0); color: var(--dark); }
+  .rank-3 .rank-num { background: linear-gradient(135deg, #a07820, #c49a40); color: var(--dark); }
+  .rank-other .rank-num { background: rgba(255,255,255,0.08); color: var(--text-muted); }
+  .rank-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--felt);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--gold);
+    flex-shrink: 0;
+  }
+  .rank-info { flex: 1; min-width: 0; }
+  .rank-name { font-size: 14px; font-weight: 600; color: var(--text-light); }
+  .rank-detail { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+  .rank-score { font-size: 17px; font-weight: 700; color: var(--gold); text-align: right; }
+  .rank-score-label { font-size: 10px; color: var(--text-muted); text-align: right; }
+  .rank-trend {
+    font-size: 13px;
+    margin-left: 2px;
+    flex-shrink: 0;
+  }
+  .rank-trend.up { color: var(--success); }
+  .rank-trend.down { color: var(--danger); }
+  .rank-trend.same { color: var(--text-muted); }
+
+  /* Form */
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 13px; color: var(--text-muted); margin-bottom: 6px; display: block; font-weight: 500; }
+  .form-input, .form-select {
+    width: 100%;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(212,168,67,0.2);
+    border-radius: 10px;
+    padding: 11px 14px;
+    color: var(--text-light);
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-input:focus, .form-select:focus { border-color: var(--gold); }
+  .form-select option { background: var(--dark); }
+
+  .player-chip-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .player-chip {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1.5px solid rgba(212,168,67,0.3);
+    color: var(--text-muted);
+    background: rgba(255,255,255,0.04);
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .player-chip.selected {
+    background: var(--gold);
+    color: var(--dark);
+    border-color: var(--gold);
+    font-weight: 700;
+  }
+  .player-chip.add-player {
+    border-style: dashed;
+    color: var(--gold);
+  }
+
+  .score-entry-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 7px;
+    padding: 8px 10px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 10px;
+  }
+  .score-entry-name { flex: 1; font-size: 14px; color: var(--text-light); }
+  .score-entry-input {
+    width: 68px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(212,168,67,0.15);
+    border-radius: 8px;
+    padding: 6px 8px;
+    color: var(--gold);
+    font-size: 14px;
+    text-align: center;
+    font-weight: 600;
+    outline: none;
+  }
+  .score-entry-input:focus { border-color: var(--gold); }
+
+  .btn-primary {
+    width: 100%;
+    background: linear-gradient(135deg, var(--gold-dark), var(--gold));
+    color: var(--dark);
+    border: none;
+    border-radius: 10px;
+    padding: 13px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 1px;
+    margin-top: 8px;
+    transition: opacity 0.2s;
+  }
+  .btn-primary:active { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-secondary {
+    background: rgba(255,255,255,0.06);
+    color: var(--text-light);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .btn-danger {
+    background: rgba(231,76,60,0.15);
+    color: var(--danger);
+    border: 1px solid rgba(231,76,60,0.3);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .stat-card {
+    background: var(--dark);
+    border-radius: var(--radius);
+    padding: 14px;
+    border: 1px solid rgba(212,168,67,0.1);
+    text-align: center;
+  }
+  .stat-value { font-size: 26px; font-weight: 700; color: var(--gold); }
+  .stat-label { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+  .chart-card {
+    background: var(--dark);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(212,168,67,0.1);
+  }
+  .chart-title { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 12px; letter-spacing: 1px; }
+
+  .player-stat-card {
+    background: var(--dark);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(212,168,67,0.1);
+  }
+  .player-stat-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .player-stat-avatar {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: var(--felt);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--gold);
+    flex-shrink: 0;
+  }
+  .player-stat-name { font-size: 15px; font-weight: 600; }
+  .player-stat-games { font-size: 12px; color: var(--text-muted); }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 13px;
+  }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-row-label { color: var(--text-muted); }
+  .stat-row-value { color: var(--gold); font-weight: 600; }
+
+  /* Settings */
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size: 13px;
+  }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-label { color: var(--text-light); }
+  .settings-value { color: var(--text-muted); font-size: 12px; }
+  .data-hint {
+    background: rgba(212,168,67,0.08);
+    border: 1px solid rgba(212,168,67,0.15);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.8;
+  }
+  .data-hint strong { color: var(--gold); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--success);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 300;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+  .toast.error { background: var(--danger); }
+
+  /* Empty State */
+  .empty-state { text-align: center; padding: 36px 20px; color: var(--text-muted); }
+  .empty-state .emoji { font-size: 44px; margin-bottom: 10px; }
+  .empty-state p { font-size: 13px; line-height: 1.7; }
+
+  /* Add player row */
+  .add-player-row {
+    display: none; gap: 8px; margin-top: 8px;
+  }
+  .add-player-row.show { display: flex; }
+  .add-player-row .form-input { flex: 1; }
+
+  /* History item */
+  .history-item {
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-date { font-size: 13px; color: var(--text-light); font-weight: 500; flex: 1; }
+  .history-players { font-size: 12px; color: var(--text-muted); }
+
+  /* Recent game item */
+  .recent-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .recent-item:last-child { border-bottom: none; }
+  .recent-date { font-size: 12px; color: var(--text-muted); width: 70px; flex-shrink: 0; }
+  .recent-result { flex: 1; font-size: 12px; }
+  .recent-winner { color: var(--gold); font-weight: 600; }
+  .recent-score { color: var(--text-muted); margin-left: 4px; }
+
+  /* Sync banner */
+  .sync-banner {
+    background: rgba(212,168,67,0.08);
+    border: 1px solid rgba(212,168,67,0.15);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); flex-shrink: 0; }
+  .sync-banner.offline .sync-dot { background: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <h1>🃏 德州扑克积分榜</h1>
+  <div class="header-date" id="todayDate"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ============ PAGE 1: Leaderboard ============ -->
+<div class="page active" id="pageLeaderboard">
+  <div class="sync-banner" id="syncBanner">
+    <div class="sync-dot"></div>
+    <span id="syncText">数据已保存至本地</span>
+  </div>
+
+  <!-- Podium Top 3 -->
+  <div id="podiumContainer"></div>
+
+  <!-- Full Rankings -->
+  <div class="card" style="margin-top:0;">
+    <div class="card-title">总积分榜</div>
+    <div id="rankingsList"></div>
+  </div>
+
+  <!-- Recent Games -->
+  <div class="card">
+    <div class="card-title">最近战绩</div>
+    <div id="recentGames"></div>
+  </div>
+</div>
+
+<!-- ============ PAGE 2: Record ============ -->
+<div class="page" id="pageRecord">
+  <div class="card">
+    <div class="card-title">📝 录入战绩</div>
+    <div class="form-group">
+      <label class="form-label">日期</label>
+      <input type="date" class="form-input" id="gameDate">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">参赛选手（点击选择，可多选）</label>
+      <div class="player-chip-grid" id="playerChips"></div>
+      <div class="add-player-row" id="addPlayerRow">
+        <input type="text" class="form-input" id="newPlayerName" placeholder="输入昵称（不超过8字）" maxlength="8">
+        <button class="btn-secondary" id="addPlayerBtn">添加</button>
+      </div>
+    </div>
+
+    <div id="selectedPlayersScore" style="margin-top:12px;"></div>
+
+    <button class="btn-primary" id="submitBtn" disabled>📝 提交战绩</button>
+  </div>
+
+  <!-- All Games History -->
+  <div class="card">
+    <div class="card-title">📋 战绩记录</div>
+    <div id="gameHistory"></div>
+  </div>
+</div>
+
+<!-- ============ PAGE 3: Stats ============ -->
+<div class="page" id="pageStats">
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-value" id="statTotalGames">0</div>
+      <div class="stat-label">总场次</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statTotalPlayers">0</div>
+      <div class="stat-label">玩家数</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statBestScore">0</div>
+      <div class="stat-label">最高单场</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statBestPlayer">-</div>
+      <div class="stat-label">积分之王</div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">🏆 积分走势（最近10场）</div>
+    <canvas id="trendChart" height="200"></canvas>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-title">🎯 参赛次数分布</div>
+    <canvas id="participateChart" height="160"></canvas>
+  </div>
+
+  <div id="playerStatsCards"></div>
+</div>
+
+<!-- ============ PAGE 4: Settings ============ -->
+<div class="page" id="pageSettings">
+  <div class="card">
+    <div class="card-title">⚙️ 数据管理</div>
+    <div class="settings-row">
+      <span class="settings-label">总场次</span>
+      <span class="settings-value" id="setTotalGames">0</span>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">玩家数</span>
+      <span class="settings-value" id="setTotalPlayers">0</span>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">最后录入</span>
+      <span class="settings-value" id="setLastGame">-</span>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <button class="btn-secondary" id="exportBtn" style="flex:1;">📤 导出数据</button>
+      <button class="btn-secondary" id="importBtn" style="flex:1;">📥 导入数据</button>
+      <input type="file" id="importFile" accept=".json" style="display:none;">
+    </div>
+    <div class="data-hint">
+      <strong>📌 数据同步方法：</strong><br>
+      ① 群主录入战绩后，点「导出数据」<br>
+      ② 把文件发到群里<br>
+      ③ 群友点「导入数据」上传文件即可<br>
+      <span style="color:var(--gold);">所有设备数据保持一致！</span>
+    </div>
+    <button class="btn-primary" id="clearBtn" style="background:linear-gradient(135deg,#8a2020,#c0392b);margin-top:8px;">🗑 清空所有数据</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">ℹ️ 使用说明</div>
+    <p style="font-size:13px;color:var(--text-muted);line-height:1.8;">
+      <strong style="color:var(--text-light);">如何分享给群友？</strong><br>
+      ① 点击右上角「···」→「发送给朋友」<br>
+      ② 群友打开链接即可使用<br>
+      ③ 每次录入新战绩后，<strong style="color:var(--gold);">导出 JSON 发到群里</strong>，群友导入即可同步
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">关于</div>
+    <p style="font-size:12px;color:var(--text-muted);line-height:1.7;">
+      德州扑克积分榜 v2.0<br>
+      数据存储于本地（浏览器）<br>
+      导入/导出实现多设备数据同步
+    </p>
+  </div>
+</div>
+
+<!-- Bottom Navigation -->
+<div class="bottom-nav">
+  <button class="nav-item active" id="navLeaderboard">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21V11M16 21V7M12 21V3"/></svg>
+    <span>排行榜</span>
+  </button>
+  <button class="nav-item" id="navRecord">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+    <span>录战绩</span>
+  </button>
+  <button class="nav-item" id="navStats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    <span>数据中心</span>
+  </button>
+  <button class="nav-item" id="navSettings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    <span>设置</span>
+  </button>
+</div>
+
+<script>
+// ==================== STATE ====================
+let state = {
+  players: [],
+  games: [],
+  prevRankings: {}  // { name: rank } for trend arrows
+};
+
+let selectedPlayers = new Set();
+let trendChart = null;
+let participateChart = null;
+
+// ==================== INIT ====================
+function init() {
+  loadLocal();
+
+  // Today's date in header
+  const now = new Date();
+  const weekdays = ['周日','周一','周二','周三','周四','周五','周六'];
+  document.getElementById('todayDate').textContent =
+    `${now.getMonth()+1}月${now.getDate()}日 ${weekdays[now.getDay()]}`;
+
+  // Default date to today
+  document.getElementById('gameDate').value = now.toISOString().split('T')[0];
+
+  // Event listeners
+  document.getElementById('submitBtn').addEventListener('click', submitGame);
+  document.getElementById('addPlayerBtn').addEventListener('click', confirmAddPlayer);
+  document.getElementById('newPlayerName').addEventListener('keydown', e => {
+    if (e.key === 'Enter') confirmAddPlayer();
+  });
+  document.getElementById('exportBtn').addEventListener('click', exportData);
+  document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
+  document.getElementById('importFile').addEventListener('change', importData);
+  document.getElementById('clearBtn').addEventListener('click', confirmClearData);
+
+  // Nav click
+  ['Leaderboard','Record','Stats','Settings'].forEach(tab => {
+    document.getElementById(`nav${tab}`).addEventListener('click', () => switchTab(tab));
+  });
+
+  renderAll();
+}
+
+// ==================== NAVIGATION ====================
+function switchTab(tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(`page${tab}`).classList.add('active');
+  document.getElementById(`nav${tab}`).classList.add('active');
+}
+
+// ==================== DATA LOGIC ====================
+function submitGame() {
+  if (selectedPlayers.size === 0) {
+    showToast('请先选择参赛选手', true);
+    return;
+  }
+
+  const date = document.getElementById('gameDate').value;
+  const scoreEntries = [];
+  let allFilled = true;
+
+  selectedPlayers.forEach(name => {
+    const input = document.getElementById(`score_${name}`);
+    const val = input ? (parseInt(input.value) || 0) : 0;
+    if (!input || input.value.trim() === '') allFilled = false;
+    scoreEntries.push({ name, score: val });
+  });
+
+  if (!allFilled) {
+    showToast('请填写所有选手的本场积分', true);
+    return;
+  }
+
+  const game = {
+    id: Date.now(),
+    date: date || new Date().toISOString().split('T')[0],
+    players: scoreEntries
+  };
+
+  state.games.push(game);
+
+  // Add new players to roster
+  scoreEntries.forEach(p => {
+    if (!state.players.includes(p.name)) {
+      state.players.push(p.name);
+    }
+  });
+
+  saveLocal();
+
+  // Reset
+  selectedPlayers.clear();
+  document.getElementById('selectedPlayersScore').innerHTML = '';
+  renderPlayerChips();
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('gameDate').value = new Date().toISOString().split('T')[0];
+
+  showToast('✅ 战绩已记录！');
+  renderAll();
+}
+
+function deleteGame(id) {
+  state.games = state.games.filter(g => g.id !== id);
+  saveLocal();
+  renderAll();
+  showToast('已删除该条记录');
+}
+
+// ==================== STATS ====================
+function calculateStats() {
+  const playerStats = {};
+
+  state.players.forEach(p => {
+    playerStats[p] = {
+      name: p,
+      totalScore: 0,
+      games: 0,
+      wins: 0,
+      scores: [],
+      bestScore: 0
+    };
+  });
+
+  state.games.forEach(game => {
+    game.players.forEach(p => {
+      if (playerStats[p.name]) {
+        playerStats[p.name].totalScore += p.score;
+        playerStats[p.name].games += 1;
+        playerStats[p.name].scores.push(p.score);
+        if (p.score > playerStats[p.name].bestScore) {
+          playerStats[p.name].bestScore = p.score;
+        }
+      }
+    });
+  });
+
+  // Calculate wins (highest score in each game)
+  state.games.forEach(game => {
+    const sorted = [...game.players].sort((a, b) => b.score - a.score);
+    if (sorted[0]) {
+      const winner = sorted[0].name;
+      if (playerStats[winner]) playerStats[winner].wins += 1;
+    }
+  });
+
+  const rankings = state.players.map(p => {
+    const s = playerStats[p];
+    return {
+      ...s,
+      avgScore: s.games > 0 ? Math.round(s.totalScore / s.games) : 0
+    };
+  }).sort((a, b) => b.totalScore - a.totalScore);
+
+  return { rankings, playerStats };
+}
+
+function getLeaderboard() {
+  return calculateStats().rankings;
+}
+
+// ==================== RENDERING ====================
+function renderAll() {
+  renderPodium();
+  renderRankings();
+  renderRecentGames();
+  renderPlayerChips();
+  renderStats();
+  renderGameHistory();
+  renderSettings();
+}
+
+function renderPodium() {
+  const rankings = getLeaderboard().slice(0, 3);
+  const container = document.getElementById('podiumContainer');
+
+  if (rankings.length < 3) {
+    container.innerHTML = '';
+    return;
+  }
+
+  const order = [rankings[1], rankings[0], rankings[2]];
+  const heights = [58, 80, 40];
+
+  container.innerHTML = `
+    <div class="podium">
+      ${order.map((p, i) => {
+        const idx = i === 0 ? 1 : i === 1 ? 0 : 2;
+        return `
+        <div class="podium-item podium-${idx + 1}">
+          <div class="podium-avatar">${p.name[0]}</div>
+          <div class="podium-name">${p.name}</div>
+          <div class="podium-score">${p.totalScore}</div>
+          <div class="podium-bar" style="height:${heights[i]}px;">${heights[i]}px</div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderRankings() {
+  const rankings = getLeaderboard();
+  const container = document.getElementById('rankingsList');
+
+  if (rankings.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="emoji">🃏</div>
+        <p>还没有积分记录<br>快去「录战绩」添加第一场吧！</p>
+      </div>`;
+    return;
+  }
+
+  // Calculate rank changes
+  const prevRank = {};
+  if (state.prevRankings) {
+    Object.entries(state.prevRankings).forEach(([name, rank]) => { prevRank[name] = rank; });
+  }
+  const newRankings = {};
+  rankings.forEach((p, i) => { newRankings[p.name] = i + 1; });
+
+  container.innerHTML = rankings.map((p, i) => {
+    const rank = i + 1;
+    const prev = prevRank[p.name];
+    let trendEl = '';
+    if (prev !== undefined && prev !== rank) {
+      const diff = prev - rank;
+      if (diff > 0) {
+        trendEl = `<span class="rank-trend up">▲${diff}</span>`;
+      } else {
+        trendEl = `<span class="rank-trend down">▼${Math.abs(diff)}</span>`;
+      }
+    }
+
+    const cls = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : 'rank-other';
+    return `
+    <div class="rank-item ${cls}">
+      <div class="rank-num">${rank}</div>
+      <div class="rank-avatar">${p.name[0]}</div>
+      <div class="rank-info">
+        <div class="rank-name">${p.name}${trendEl}</div>
+        <div class="rank-detail">${p.games}场 · 胜率${p.games > 0 ? Math.round(p.wins/p.games*100) : 0}%</div>
+      </div>
+      <div>
+        <div class="rank-score">${p.totalScore}</div>
+        <div class="rank-score-label">总积分</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Save current rankings for next time
+  state.prevRankings = newRankings;
+  saveLocal();
+}
+
+function renderRecentGames() {
+  const container = document.getElementById('recentGames');
+  const games = [...state.games].reverse().slice(0, 5);
+
+  if (games.length === 0) {
+    container.innerHTML = '<div style="text-align:center;color:var(--text-muted);font-size:13px;padding:10px;">暂无战绩记录</div>';
+    return;
+  }
+
+  container.innerHTML = games.map(g => {
+    const sorted = [...g.players].sort((a, b) => b.score - a.score);
+    const winner = sorted[0];
+    return `
+    <div class="recent-item">
+      <div class="recent-date">${g.date.slice(5)}</div>
+      <div class="recent-result">
+        <span class="recent-winner">${winner ? winner.name : '-'}</span>
+        <span class="recent-score">+${winner ? winner.score : 0}分</span>
+        <span style="color:var(--text-muted);font-size:11px;margin-left:6px;">${g.players.length}人</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderPlayerChips() {
+  const container = document.getElementById('playerChips');
+  let html = state.players.map(p => {
+    const sel = selectedPlayers.has(p) ? 'selected' : '';
+    return `<div class="player-chip ${sel}" data-name="${p}">${p}</div>`;
+  }).join('');
+  html += `<div class="player-chip add-player" id="addPlayerChip">+ 添加玩家</div>`;
+  container.innerHTML = html;
+
+  // Bind click events
+  container.querySelectorAll('.player-chip[data-name]').forEach(chip => {
+    chip.addEventListener('click', () => togglePlayer(chip.dataset.name));
+  });
+  document.getElementById('addPlayerChip').addEventListener('click', () => {
+    document.getElementById('addPlayerRow').classList.toggle('show');
+    document.getElementById('newPlayerName').focus();
+  });
+}
+
+function confirmAddPlayer() {
+  const input = document.getElementById('newPlayerName');
+  const name = input.value.trim();
+  if (!name) return;
+  if (name.length > 8) {
+    showToast('昵称最多8个字', true);
+    return;
+  }
+  if (state.players.includes(name)) {
+    showToast('该玩家已存在', true);
+    return;
+  }
+  state.players.push(name);
+  saveLocal();
+  input.value = '';
+  document.getElementById('addPlayerRow').classList.remove('show');
+  renderPlayerChips();
+  showToast(`✅ 已添加「${name}」`);
+}
+
+function togglePlayer(name) {
+  if (selectedPlayers.has(name)) {
+    selectedPlayers.delete(name);
+  } else {
+    selectedPlayers.add(name);
+  }
+  renderPlayerChips();
+  renderScoreEntry();
+  document.getElementById('submitBtn').disabled = selectedPlayers.size === 0;
+}
+
+function renderScoreEntry() {
+  const container = document.getElementById('selectedPlayersScore');
+  if (selectedPlayers.size === 0) {
+    container.innerHTML = '';
+    return;
+  }
+
+  container.innerHTML = `
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">填写各选手本场积分：</div>
+    ${[...selectedPlayers].map(name => `
+      <div class="score-entry-row">
+        <div class="score-entry-name">${name}</div>
+        <input type="number" class="score-entry-input" id="score_${name}" placeholder="0" value="0" min="0">
+      </div>
+    `).join('')}
+  `;
+}
+
+function renderStats() {
+  const { rankings, playerStats } = calculateStats();
+  const totalGames = state.games.length;
+  const totalPlayers = state.players.length;
+  const allScores = state.games.flatMap(g => g.players.map(p => p.score));
+  const bestScore = allScores.length > 0 ? Math.max(...allScores) : 0;
+  const bestPlayer = rankings.length > 0 ? rankings[0].name : '-';
+
+  document.getElementById('statTotalGames').textContent = totalGames;
+  document.getElementById('statTotalPlayers').textContent = totalPlayers;
+  document.getElementById('statBestScore').textContent = bestScore;
+  document.getElementById('statBestPlayer').textContent = bestPlayer.length > 4 ? bestPlayer.slice(0,4)+'…' : bestPlayer;
+
+  renderTrendChart(rankings);
+  renderParticipateChart(playerStats);
+  renderPlayerStatsCards(playerStats);
+}
+
+function renderTrendChart(rankings) {
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  if (trendChart) trendChart.destroy();
+
+  const topPlayers = rankings.slice(0, 4);
+  if (topPlayers.length === 0) return;
+
+  const colors = ['#d4a843','#27ae60','#e74c3c','#3498db'];
+  const labels = state.games.slice(-10).map((_, i) => `场${i+1}`);
+
+  const datasets = topPlayers.map((p, pi) => {
+    let cumulative = 0;
+    const data = state.games.slice(-10).map(g => {
+      const found = g.players.find(gp => gp.name === p.name);
+      if (found) cumulative += found.score;
+      return cumulative;
+    });
+    return {
+      label: p.name,
+      data,
+      borderColor: colors[pi],
+      backgroundColor: 'transparent',
+      tension: 0.4,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      borderWidth: 2.5
+    };
+  });
+
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#9a8c7a', font: { size: 12 }, boxWidth: 12 } }
+      },
+      scales: {
+        x: { ticks: { color: '#9a8c7a', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { ticks: { color: '#9a8c7a', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.04)' } }
+      }
+    }
+  });
+}
+
+function renderParticipateChart(playerStats) {
+  const ctx = document.getElementById('participateChart').getContext('2d');
+  if (participateChart) participateChart.destroy();
+
+  const allPlayers = Object.values(playerStats).filter(p => p.games > 0);
+  if (allPlayers.length === 0) return;
+
+  const colors = ['#d4a843','#27ae60','#e74c3c','#3498db','#9b59b6','#1abc9c','#e67e22','#f39c12'];
+
+  participateChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: allPlayers.map(p => p.name),
+      datasets: [{
+        data: allPlayers.map(p => p.games),
+        backgroundColor: colors.slice(0, allPlayers.length),
+        borderWidth: 0,
+        hoverOffset: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '60%',
+      plugins: {
+        legend: {
+          position: 'right',
+          labels: { color: '#9a8c7a', font: { size: 11 }, padding: 10, boxWidth: 10 }
+        }
+      }
+    }
+  });
+}
+
+function renderPlayerStatsCards(playerStats) {
+  const container = document.getElementById('playerStatsCards');
+  const sorted = Object.values(playerStats).sort((a, b) => b.totalScore - a.totalScore);
+
+  if (sorted.length === 0) {
+    container.innerHTML = '';
+    return;
+  }
+
+  container.innerHTML = sorted.map(p => `
+    <div class="player-stat-card">
+      <div class="player-stat-header">
+        <div class="player-stat-avatar">${p.name[0]}</div>
+        <div>
+          <div class="player-stat-name">${p.name}</div>
+          <div class="player-stat-games">${p.games}场 · ${p.wins}胜</div>
+        </div>
+      </div>
+      <div class="stat-row">
+        <span class="stat-row-label">总积分</span>
+        <span class="stat-row-value">${p.totalScore}</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-row-label">场均积分</span>
+        <span class="stat-row-value">${p.avgScore}</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-row-label">胜率</span>
+        <span class="stat-row-value">${p.games > 0 ? Math.round(p.wins/p.games*100) : 0}%</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-row-label">最高单场</span>
+        <span class="stat-row-value">${p.bestScore}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderGameHistory() {
+  const container = document.getElementById('gameHistory');
+  const games = [...state.games].reverse();
+
+  if (games.length === 0) {
+    container.innerHTML = '<div style="text-align:center;color:var(--text-muted);font-size:13px;padding:10px;">暂无战绩记录</div>';
+    return;
+  }
+
+  container.innerHTML = games.map(g => {
+    const sorted = [...g.players].sort((a, b) => b.score - a.score);
+    return `
+    <div class="history-item">
+      <div style="flex:1;">
+        <div class="history-date">${g.date}</div>
+        <div class="history-players">冠军：${sorted[0] ? sorted[0].name+'（'+sorted[0].score+'分）' : '-'}</div>
+      </div>
+      <span style="font-size:12px;color:var(--text-muted);">${g.players.length}人</span>
+      <button class="btn-danger" onclick="deleteGame(${g.id})">删除</button>
+    </div>`;
+  }).join('');
+}
+
+function renderSettings() {
+  document.getElementById('setTotalGames').textContent = state.games.length;
+  document.getElementById('setTotalPlayers').textContent = state.players.length;
+  const lastGame = state.games.length > 0
+    ? [...state.games].reverse()[0].date
+    : '-';
+  document.getElementById('setLastGame').textContent = lastGame;
+}
+
+// ==================== PERSISTENCE ====================
+function saveLocal() {
+  localStorage.setItem('poker_data_v2', JSON.stringify(state));
+}
+
+function loadLocal() {
+  const raw = localStorage.getItem('poker_data_v2');
+  if (!raw) return;
+  try {
+    const data = JSON.parse(raw);
+    state.players = data.players || [];
+    state.games = data.games || [];
+    state.prevRankings = data.prevRankings || {};
+  } catch (e) {}
+}
+
+function exportData() {
+  const payload = JSON.stringify(state, null, 2);
+  const blob = new Blob([payload], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `德州积分_${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('📤 数据已导出');
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (!imported.games && !imported.players) throw new Error('Invalid');
+      state.players = imported.players || state.players;
+      state.games = imported.games || state.games;
+      state.prevRankings = imported.prevRankings || {};
+      saveLocal();
+      renderAll();
+      showToast(`📥 导入成功！${state.games.length}场/${state.players.length}人`);
+    } catch (err) {
+      showToast('❌ 文件格式错误', true);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function confirmClearData() {
+  if (!confirm('⚠️ 确定清空所有数据？此操作不可恢复！')) return;
+  if (!confirm('再次确认：所有积分记录将被永久删除！')) return;
+  state.games = [];
+  state.players = [];
+  state.prevRankings = {};
+  saveLocal();
+  renderAll();
+  showToast('🗑 数据已清空');
+}
+
+// ==================== UI HELPERS ====================
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isError ? ' error' : '');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ==================== START ====================
+init();
+</script>
+</body>
+</html>
